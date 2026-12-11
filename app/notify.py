@@ -34,6 +34,11 @@ TEXT = {
         "no_height": "Set height and birth date in the profile to see body composition.",
         "date": "%b %d %H:%M",
         "analysis": "🧠 Weekly analysis · {name} ({start} – {end})", "day": "%b %d",
+        "zepp_renew": "🔑 Zepp Life no longer accepts the saved token, so new weigh-ins are not coming in.\n"
+                      "Sign in at https://watchface.zepp.com/ in a browser with the dashboard's userscript "
+                      "and it renews itself.",
+        "zepp_set": "🔑 Zepp Life no longer accepts the saved token, so new weigh-ins are not coming in.\n"
+                    "Get a new one and set MISCALE_ZEPP_TOKEN (see the README).",
     },
     "pt-BR": {
         "unknown": "⚖️ Pesagem de {w} sem dono: o peso não bate com nenhum perfil.\nEscolha a pessoa no histórico.",
@@ -46,6 +51,11 @@ TEXT = {
         "no_height": "Cadastre altura e nascimento no perfil para ver a composição corporal.",
         "date": "%d/%m %H:%M",
         "analysis": "🧠 Análise da semana · {name} ({start} a {end})", "day": "%d/%m",
+        "zepp_renew": "🔑 O Zepp Life não aceita mais o token salvo, então as pesagens novas não estão entrando.\n"
+                      "Entre em https://watchface.zepp.com/ num navegador com o userscript do painel "
+                      "e ele se renova sozinho.",
+        "zepp_set": "🔑 O Zepp Life não aceita mais o token salvo, então as pesagens novas não estão entrando.\n"
+                    "Pegue um novo e configure MISCALE_ZEPP_TOKEN (veja o README).",
     },
 }
 
@@ -117,6 +127,11 @@ def analysis_message(a: dict, profile: dict, lang: str = LANG) -> str:
     return "\n".join(lines)
 
 
+def zepp_message(renewable: bool, lang: str = LANG) -> str:
+    """The Zepp token was rejected; `renewable` when the browser script can send a new one."""
+    return TEXT.get(lang, TEXT["en"])["zepp_renew" if renewable else "zepp_set"]
+
+
 def _post(url: str, payload: dict):
     req = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json"}, method="POST")
@@ -124,18 +139,18 @@ def _post(url: str, payload: dict):
 
 
 async def send(text: str, measurement: dict | None = None, profile: dict | None = None,
-               analysis: dict | None = None) -> bool:
+               analysis: dict | None = None, event: str | None = None) -> bool:
     """Sends `text`. The webhook also gets the measurement, or the weekly analysis."""
     if not enabled():
         log.info("no notifier configured; message only logged:\n%s", text)
         return False
     ok = True
     if WEBHOOK:
-        payload = {"event": "analysis" if analysis else "measurement", "text": text, "message": text,
+        payload = {"event": event or ("analysis" if analysis else "measurement"), "text": text, "message": text,
                    "profile": {k: profile.get(k) for k in ("id", "name")} if profile else None}
         if analysis:
             payload["analysis"] = analysis
-        else:
+        elif not event:
             payload["measurement"] = measurement
         try:
             await asyncio.to_thread(_post, WEBHOOK, payload)

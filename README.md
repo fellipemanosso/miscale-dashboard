@@ -196,6 +196,11 @@ unit, the language and the tolerance for recognizing people are changed in the w
 | `MISCALE_AI_ENABLED` | empty | `true` turns the analysis on without a key (local Ollama) |
 | `MISCALE_AI_WEEKDAY` / `MISCALE_AI_HOUR` | `5` / `9` | When the weekly analysis runs (0 = Monday; default Saturday 9:00) |
 | `MISCALE_AI_LANG` | `MISCALE_LANG` | Language of the analysis: `en` or `pt-BR` |
+| `MISCALE_ZEPP_TOKEN` / `MISCALE_ZEPP_USER` | empty | Turns on the [sync with Zepp Life](#keeping-in-sync-with-zepp-life): app token and account id |
+| `MISCALE_ZEPP_PROFILE` | empty | Name or id of the profile that gets the Zepp account owner's weigh-ins |
+| `MISCALE_ZEPP_SECRET` | empty | Lets the browser script renew the Zepp token (see [When the token expires](#when-the-token-expires)) |
+| `MISCALE_ZEPP_HOST` | `api-mifit.zepp.com` | Zepp API server of your region |
+| `MISCALE_ZEPP_INTERVAL` | `15` | Minutes between checks for new weigh-ins |
 | `MISCALE_SCANNER` | `on` | `off` disables Bluetooth (development and demos) |
 | `MISCALE_LOG_LEVEL` | `INFO` | Python log level |
 
@@ -302,6 +307,59 @@ The webhook gets the analysis with `"event": "analysis"`:
 - **Accuracy:** bioimpedance is an estimate that shifts with hydration, meals and time of
   day. Weigh yourself at the same time every day and watch the trend, not single readings.
   This is not a medical device.
+
+## Importing your history from Zepp Life
+
+If you have been using the scale with the Zepp Life app, you can bring the weigh-ins it
+saved in the cloud into the dashboard. Zepp has no public API, so this goes through the one
+the app uses; it is unofficial and may stop working without notice.
+
+1. Sign in at <https://watchface.zepp.com/> with your Zepp Life account (Google sign-in
+   works), open the browser console, paste [scripts/zepp_export.js](scripts/zepp_export.js)
+   and press Enter. It downloads `zepp-weights.json`.
+2. Create your profile in the dashboard, then run:
+
+```bash
+python -m scripts.import_zepp zepp-weights.json data/miscale.db --profile "Your name"
+```
+
+Only the weight, the impedance and the time come from Zepp; the body composition is computed
+again with the dashboard's formulas. Weigh-ins without impedance get only the weight and BMI.
+Running the import again adds only what is new.
+
+### Keeping in sync with Zepp Life
+
+If the server cannot hear the scale but you still weigh in with the Zepp Life app, the
+dashboard can fetch the new weigh-ins from the Zepp cloud by itself. In the console of
+<https://watchface.zepp.com/>, `document.cookie` shows `apptoken=...` and `userid=...`; set
+them and the profile:
+
+```bash
+MISCALE_ZEPP_TOKEN=...            # the apptoken; treat it like a password
+MISCALE_ZEPP_USER=1234567890
+MISCALE_ZEPP_PROFILE=Your name
+```
+
+A weigh-in shows up once the app has sent it to the cloud and the next check runs, so there
+is no live weigh-in screen and no notification for it. A weigh-in the Bluetooth scanner
+already saved is not added twice.
+
+#### When the token expires
+
+The server cannot renew the token by itself (there is no password to sign in with, since
+Zepp Life uses Google). When Zepp answers that the token is invalid, the sync stops, the log
+says `Zepp no longer accepts the token` and a notification goes out if one is configured.
+To make renewal a matter of opening one page:
+
+1. Set `MISCALE_ZEPP_SECRET` to any long random text.
+2. Install [scripts/zepp_token.user.js](scripts/zepp_token.user.js) in Tampermonkey or
+   Violentmonkey and fill in `DASHBOARD` (the dashboard's address as that browser reaches
+   it) and `SECRET`.
+3. When you get the notification, sign in at <https://watchface.zepp.com/>. The script sends
+   the new token to the dashboard, which saves it next to the database and syncs right away.
+
+A token received this way wins over `MISCALE_ZEPP_TOKEN`, which only seeds the first one.
+Without the secret, set the new token in `MISCALE_ZEPP_TOKEN` by hand.
 
 ## Security
 

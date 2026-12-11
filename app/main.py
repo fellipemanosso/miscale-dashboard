@@ -1,6 +1,7 @@
 """Mi Scale Dashboard: live weight from the Xiaomi Mi Body Composition Scale 2, profiles and history."""
 
 import asyncio
+import hmac
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -8,12 +9,12 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analysis, notify
+from . import analysis, notify, zepp
 from .db import DB
 from .scale import Reading, ScaleListener
 from .session import DEFAULT_TOLERANCE_KG, Session, guess_profile, metrics_for
@@ -25,6 +26,7 @@ log = logging.getLogger("miscale")
 STATIC = Path(__file__).parent / "static"
 DB_PATH = os.environ.get("MISCALE_DB", "/data/miscale.db")
 PHOTOS = Path(DB_PATH).parent / "photos"
+ZEPP_TOKEN_FILE = Path(DB_PATH).parent / "zepp_token"
 PHOTO_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 SCANNER = os.environ.get("MISCALE_SCANNER", "on").lower() not in ("off", "0", "false", "no")
 # How long to wait for the impedance before sending the notification.
@@ -180,8 +182,40 @@ async def weekly_scheduler():
         await asyncio.sleep(60)
 
 
+zepp_wake = asyncio.Event()   # set when a new token arrives, to sync right away
+
+
+async def zepp_scheduler():
+    """Every MISCALE_ZEPP_INTERVAL minutes, the new weigh-ins from the Zepp Life cloud.
+
+    When Zepp rejects the token it stops asking, says so once and waits for a new one.
+    """
+    refused = None
+    while True:
+        zepp_wake.clear()
+        profile = zepp.find_profile(db, zepp.PROFILE)
+        try:
+            if not profile:
+                log.warning("Zepp sync: profile %r not found", zepp.PROFILE)
+            elif zepp.token and zepp.token != refused:
+                if added := await zepp.sync(db, profile["id"]):
+                    log.info("Zepp sync: %s new weigh-ins for %s", added, profile["name"])
+                    await hub.send({"type": "measurement", "event": "synced"})
+        except zepp.Rejected:
+            refused = zepp.token
+            log.warning("Zepp no longer accepts the token; waiting for a new one")
+            await notify.send(notify.zepp_message(bool(zepp.SECRET)), event="zepp_token_rejected")
+        except (OSError, ValueError) as exc:
+            log.warning("Zepp sync failed: %s", exc)
+        try:
+            await asyncio.wait_for(zepp_wake.wait(), zepp.INTERVAL * 60)
+        except TimeoutError:
+            pass
+
+
 @asynccontextmanager
 async def lifespan(app):
+    zepp.load(ZEPP_TOKEN_FILE)
     tasks = []
     if SCANNER:
         tasks.append(asyncio.create_task(listener.run()))
@@ -191,6 +225,9 @@ async def lifespan(app):
         tasks.append(asyncio.create_task(weekly_scheduler()))
         log.info("weekly AI analysis on: %s at %s, every %s at %02d:00", ", ".join(analysis.MODELS), analysis.BASE_URL,
                  analysis.WEEKDAYS[analysis.WEEKDAY], analysis.HOUR)
+    if zepp.enabled():
+        tasks.append(asyncio.create_task(zepp_scheduler()))
+        log.info("Zepp Life sync on: %s every %g minutes", zepp.HOST, zepp.INTERVAL)
     yield
     for task in tasks:
         task.cancel()
@@ -380,6 +417,29 @@ class SettingsPatch(BaseModel):
 def put_settings(patch: SettingsPatch):
     db.set_settings(patch.model_dump(exclude_none=True))
     return public_settings()
+
+
+# ---------- Zepp Life token ----------
+class ZeppToken(BaseModel):
+    token: str = Field(min_length=20, max_length=2000)
+    user: str
+
+
+@app.post("/api/zepp/token")
+async def put_zepp_token(body: ZeppToken, x_zepp_secret: str = Header("")):
+    """Receives a fresh Zepp app token from the browser script (scripts/zepp_token.user.js)."""
+    if not zepp.SECRET:
+        raise HTTPException(404)
+    if not hmac.compare_digest(x_zepp_secret.encode(), zepp.SECRET.encode()):
+        raise HTTPException(403, "wrong secret")
+    if body.user != zepp.USER:
+        raise HTTPException(409, "the token belongs to another Zepp account")
+    changed = body.token != zepp.token
+    if changed:
+        zepp.set_token(ZEPP_TOKEN_FILE, body.token)
+        zepp_wake.set()
+        log.info("Zepp token renewed from the browser")
+    return {"ok": True, "changed": changed}
 
 
 # ---------- Debugging ----------

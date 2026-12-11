@@ -125,6 +125,8 @@ estão no [README em inglês](README.md#install-without-docker). As variáveis m
 | `MISCALE_WEBHOOK_URL` | POST em JSON a cada pesagem |
 | `MISCALE_TELEGRAM_TOKEN` / `MISCALE_TELEGRAM_CHAT_ID` | Avisos pelo seu bot do Telegram |
 | `MISCALE_AI_API_KEY` | Liga a [análise semanal com IA](#análise-semanal-com-ia-opcional) |
+| `MISCALE_ZEPP_TOKEN` / `MISCALE_ZEPP_USER` / `MISCALE_ZEPP_PROFILE` | Liga a [sincronização com o Zepp Life](#manter-sincronizado-com-o-zepp-life) |
+| `MISCALE_ZEPP_SECRET` | Permite que o script do navegador renove o token do Zepp |
 
 ## Análise semanal com IA (opcional)
 
@@ -187,6 +189,59 @@ Os navegadores só instalam (e só rodam o service worker) com **HTTPS**. Sirva 
 proxy reverso com certificado (Caddy, Traefik, nginx) ou pelo `tailscale serve`. Em
 `http://<ip>:8800` ele funciona normalmente no navegador, e o iPhone até adiciona à tela de
 início, mas o Android não oferece a instalação.
+
+## Importar o histórico do Zepp Life
+
+Se você já usava a balança com o app Zepp Life, dá para trazer para o painel as pesagens que
+ele guardou na nuvem. O Zepp não tem API pública, então isso usa a mesma do app: não é
+oficial e pode parar de funcionar sem aviso.
+
+1. Entre em <https://watchface.zepp.com/> com a sua conta do Zepp Life (login com Google
+   funciona), abra o console do navegador, cole o [scripts/zepp_export.js](scripts/zepp_export.js)
+   e aperte Enter. Ele baixa o `zepp-weights.json`.
+2. Crie o seu perfil no painel e rode:
+
+```bash
+python -m scripts.import_zepp zepp-weights.json data/miscale.db --profile "Seu nome"
+```
+
+Do Zepp vêm só o peso, a impedância e o horário; a composição corporal é calculada de novo
+com as fórmulas do painel. Pesagens sem impedância ficam só com peso e IMC. Rodar de novo
+importa apenas o que for novo.
+
+### Manter sincronizado com o Zepp Life
+
+Se o servidor não alcança a balança mas você continua se pesando com o app Zepp Life, o
+painel pode buscar sozinho as pesagens novas na nuvem do Zepp. No console de
+<https://watchface.zepp.com/>, `document.cookie` mostra `apptoken=...` e `userid=...`;
+configure os dois e o perfil:
+
+```bash
+MISCALE_ZEPP_TOKEN=...            # o apptoken; trate como uma senha
+MISCALE_ZEPP_USER=1234567890
+MISCALE_ZEPP_PROFILE=Seu nome
+```
+
+A pesagem aparece depois que o app a envia para a nuvem e a próxima consulta roda (a cada
+`MISCALE_ZEPP_INTERVAL` minutos, 15 por padrão), então não há tela de pesagem ao vivo nem
+notificação para ela. Uma pesagem que o scanner Bluetooth já salvou não entra duas vezes.
+
+#### Quando o token expira
+
+O servidor não renova o token sozinho (não há senha para entrar, já que o Zepp Life usa o
+Google). Quando o Zepp responde que o token é inválido, a sincronização para, o log diz
+`Zepp no longer accepts the token` e sai um aviso se houver notificação configurada. Para
+renovar abrindo uma única página:
+
+1. Defina `MISCALE_ZEPP_SECRET` com qualquer texto longo e aleatório.
+2. Instale o [scripts/zepp_token.user.js](scripts/zepp_token.user.js) no Tampermonkey ou no
+   Violentmonkey e preencha `DASHBOARD` (o endereço do painel como esse navegador o acessa)
+   e `SECRET`.
+3. Ao receber o aviso, entre em <https://watchface.zepp.com/>. O script envia o token novo ao
+   painel, que o guarda ao lado do banco e sincroniza na hora.
+
+O token recebido assim vale mais que o `MISCALE_ZEPP_TOKEN`, que só serve de semente. Sem o
+segredo, configure o token novo em `MISCALE_ZEPP_TOKEN` à mão.
 
 ## Segurança
 
