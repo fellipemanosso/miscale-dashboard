@@ -201,6 +201,7 @@ unit, the language and the tolerance for recognizing people are changed in the w
 | `MISCALE_ZEPP_SECRET` | empty | Lets the browser script renew the Zepp token (see [When the token expires](#when-the-token-expires)) |
 | `MISCALE_ZEPP_HOST` | `api-mifit.zepp.com` | Zepp API server of your region |
 | `MISCALE_ZEPP_INTERVAL` | `15` | Minutes between checks for new weigh-ins |
+| `MISCALE_SPARKY_URL` / `MISCALE_SPARKY_API_KEY` | empty | Sends the Zepp Life body composition to [SparkyFitness](#sending-body-composition-to-sparkyfitness) |
 | `MISCALE_SCANNER` | `on` | `off` disables Bluetooth (development and demos) |
 | `MISCALE_LOG_LEVEL` | `INFO` | Python log level |
 
@@ -360,6 +361,24 @@ To make renewal a matter of opening one page:
 
 A token received this way wins over `MISCALE_ZEPP_TOKEN`, which only seeds the first one.
 Without the secret, set the new token in `MISCALE_ZEPP_TOKEN` by hand.
+
+### Sending body composition to SparkyFitness
+
+[SparkyFitness](https://github.com/CodeWithCJ/SparkyFitness) can read weight and body fat from
+Apple Health or Health Connect, but those have no place for muscle, body water or bone mass.
+With the Zepp Life sync on, the dashboard can fill them in, with the basal metabolism, into
+SparkyFitness's daily check-in:
+
+```bash
+MISCALE_SPARKY_URL=https://fitness.example.com   # as this server reaches it
+MISCALE_SPARKY_API_KEY=...                        # SparkyFitness › Settings › API Keys
+```
+
+The values are Zepp's own, as the app shows them, not the dashboard's formulas. Weight and
+body fat are left to Apple Health or Health Connect. SparkyFitness keeps one check-in per
+day, so a day with several weigh-ins gets the last one. The first run sends the whole
+history; after that only new days go out (`sparky_sent`, next to the database, remembers
+where it stopped).
 
 ## Security
 

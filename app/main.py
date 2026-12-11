@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import analysis, notify, zepp
+from . import analysis, notify, sparky, zepp
 from .db import DB
 from .scale import Reading, ScaleListener
 from .session import DEFAULT_TOLERANCE_KG, Session, guess_profile, metrics_for
@@ -27,6 +27,7 @@ STATIC = Path(__file__).parent / "static"
 DB_PATH = os.environ.get("MISCALE_DB", "/data/miscale.db")
 PHOTOS = Path(DB_PATH).parent / "photos"
 ZEPP_TOKEN_FILE = Path(DB_PATH).parent / "zepp_token"
+SPARKY_MARKER = Path(DB_PATH).parent / "sparky_sent"
 PHOTO_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 SCANNER = os.environ.get("MISCALE_SCANNER", "on").lower() not in ("off", "0", "false", "no")
 # How long to wait for the impedance before sending the notification.
@@ -201,6 +202,12 @@ async def zepp_scheduler():
                 if added := await zepp.sync(db, profile["id"]):
                     log.info("Zepp sync: %s new weigh-ins for %s", added, profile["name"])
                     await hub.send({"type": "measurement", "event": "synced"})
+                if sparky.enabled():
+                    try:
+                        if sent := await sparky.sync(SPARKY_MARKER):
+                            log.info("SparkyFitness: body composition sent for %s days", sent)
+                    except OSError as exc:
+                        log.warning("SparkyFitness push failed: %s", exc)
         except zepp.Rejected:
             refused = zepp.token
             log.warning("Zepp no longer accepts the token; waiting for a new one")
@@ -228,6 +235,11 @@ async def lifespan(app):
     if zepp.enabled():
         tasks.append(asyncio.create_task(zepp_scheduler()))
         log.info("Zepp Life sync on: %s every %g minutes", zepp.HOST, zepp.INTERVAL)
+    if sparky.enabled():
+        if zepp.enabled():
+            log.info("SparkyFitness push on: %s", sparky.URL)
+        else:
+            log.warning("MISCALE_SPARKY_URL is set but the Zepp Life sync is off; nothing will be sent")
     yield
     for task in tasks:
         task.cancel()

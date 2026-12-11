@@ -127,6 +127,7 @@ estão no [README em inglês](README.md#install-without-docker). As variáveis m
 | `MISCALE_AI_API_KEY` | Liga a [análise semanal com IA](#análise-semanal-com-ia-opcional) |
 | `MISCALE_ZEPP_TOKEN` / `MISCALE_ZEPP_USER` / `MISCALE_ZEPP_PROFILE` | Liga a [sincronização com o Zepp Life](#manter-sincronizado-com-o-zepp-life) |
 | `MISCALE_ZEPP_SECRET` | Permite que o script do navegador renove o token do Zepp |
+| `MISCALE_SPARKY_URL` / `MISCALE_SPARKY_API_KEY` | Envia a composição corporal do Zepp Life ao [SparkyFitness](#enviar-a-composição-corporal-ao-sparkyfitness) |
 
 ## Análise semanal com IA (opcional)
 
@@ -242,6 +243,23 @@ renovar abrindo uma única página:
 
 O token recebido assim vale mais que o `MISCALE_ZEPP_TOKEN`, que só serve de semente. Sem o
 segredo, configure o token novo em `MISCALE_ZEPP_TOKEN` à mão.
+
+### Enviar a composição corporal ao SparkyFitness
+
+O [SparkyFitness](https://github.com/CodeWithCJ/SparkyFitness) lê peso e gordura do Apple
+Health ou do Health Connect, mas eles não têm lugar para músculo, água corporal e massa óssea.
+Com a sincronização do Zepp Life ligada, o painel preenche esses valores, e o metabolismo
+basal, no check-in diário do SparkyFitness:
+
+```bash
+MISCALE_SPARKY_URL=https://fitness.exemplo.com   # como este servidor o acessa
+MISCALE_SPARKY_API_KEY=...                        # SparkyFitness › Settings › API Keys
+```
+
+Os valores são os do próprio Zepp, como o app mostra, e não os das fórmulas do painel. Peso e
+gordura ficam com o Apple Health ou o Health Connect. O SparkyFitness guarda um check-in por
+dia, então num dia com várias pesagens vale a última. A primeira execução envia todo o
+histórico; depois só vão os dias novos (o `sparky_sent`, ao lado do banco, lembra onde parou).
 
 ## Segurança
 
