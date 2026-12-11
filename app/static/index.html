@@ -275,6 +275,47 @@ tr.new td { animation: rowIn 2.4s ease; }
 .ios-hint svg { width: 16px; height: 16px; vertical-align: -3px; }
 .icon-btn { padding: 6px 8px; display: inline-grid; place-items: center; }
 .icon-btn svg { width: 16px; height: 16px; }
+
+/* Body over time: two silhouettes shaped by body fat, with the weight split into fat, muscle and bone */
+.bd-grid { display: grid; grid-template-columns: minmax(0, 1fr) 170px minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.bd-chip { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 999px; background: var(--line); color: var(--muted); }
+.bd-now .bd-chip { background: var(--accent); color: #fff; }
+.bd-date { font-size: 17px; font-weight: 650; margin-top: 6px; }
+.bd-stage { margin: 4px -4px 0; background: radial-gradient(ellipse 60% 55% at 50% 45%, var(--accent-soft), transparent 70%); }
+.bd-before .bd-stage { background: radial-gradient(ellipse 60% 55% at 50% 45%, var(--line), transparent 70%); }
+.bd-stage svg { display: block; width: 100%; height: auto; max-height: 460px; overflow: visible; }
+.bd-bar { display: flex; gap: 2px; height: 12px; border-radius: 999px; overflow: hidden; background: var(--line); margin-top: 8px; }
+.bd-bar span { display: block; height: 100%; }
+.bd-bar .fat { background: var(--warn); } .bd-bar .muscle { background: var(--accent); } .bd-bar .bone { background: var(--muted); }
+.bd-shares { display: flex; justify-content: space-between; gap: 6px; margin: 8px 0 12px; font-size: 12px; color: var(--muted); }
+.bd-shares b { display: block; color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.bd-shares i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.bd-col input[type=range] { -webkit-appearance: none; appearance: none; padding: 0; border: 0; height: 6px;
+  border-radius: 999px; background: var(--line); margin: 6px 0 14px; outline-offset: 6px; }
+.bd-col input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--card); border: 2px solid var(--accent); cursor: grab; }
+.bd-col input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%;
+  background: var(--card); border: 2px solid var(--accent); cursor: grab; }
+.bd-mid { display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.bd-tiles { display: flex; flex-direction: column; gap: 10px; }
+.bd-span { text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.bd-key { display: inline-block; width: 16px; border-top: 2px dashed var(--muted); vertical-align: middle; margin-right: 6px; }
+.bd-tile { background: var(--bg); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.bd-tile span { display: block; font-size: 12px; color: var(--muted); }
+.bd-tile b { display: block; font-size: 19px; font-variant-numeric: tabular-nums; }
+.bd-tile b.good { color: var(--good); } .bd-tile b.bad { color: var(--danger); } .bd-tile b.flat { color: var(--muted); }
+.bd-play { width: 100%; padding: 9px 12px; }
+@media (max-width: 760px) {
+  .bd-grid { grid-template-columns: 1fr 1fr; }
+  .bd-mid { grid-column: 1 / -1; grid-row: 2; }
+  .bd-tiles { flex-direction: row; flex-wrap: wrap; }
+  .bd-tiles > * { flex: 1 1 120px; }
+  .bd-tiles > .bd-span { flex-basis: 100%; }
+  .bd-col .metrics { grid-template-columns: 1fr; gap: 6px; }
+  .bd-col .metric { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 7px 10px; }
+  .bd-col .metric b { font-size: 15px; }
+}
 </style>
 </head>
 <body>
@@ -344,6 +385,25 @@ tr.new td { animation: rowIn 2.4s ease; }
       </div>
     </div>
     <div class="chart-wrap"><canvas id="chart"></canvas></div>
+  </section>
+
+  <section class="card" id="bodyCard">
+    <div class="head"><h2 data-t="bodyTitle"></h2></div>
+    <div class="note" id="bodyEmpty" data-t="bodyNoData" hidden></div>
+    <div class="bd-grid" id="bodyGrid">
+      <div class="bd-col bd-before">
+        <span class="bd-chip" data-t="bodyBefore"></span><div class="bd-date" id="bodyD0"></div>
+        <div class="bd-stage" id="bodyF0"></div><div id="bodyC0"></div>
+        <input type="range" id="bodyS0" min="0" value="0" data-t-aria="bodyBefore"><div class="metrics" id="bodyI0"></div>
+      </div>
+      <div class="bd-mid"><div class="bd-tiles" id="bodyTiles"></div><button class="primary bd-play" id="bodyPlay"></button></div>
+      <div class="bd-col bd-now">
+        <span class="bd-chip" data-t="bodyNow"></span><div class="bd-date" id="bodyD1"></div>
+        <div class="bd-stage" id="bodyF1"></div><div id="bodyC1"></div>
+        <input type="range" id="bodyS1" min="0" value="0" data-t-aria="bodyNow"><div class="metrics" id="bodyI1"></div>
+      </div>
+    </div>
+    <div class="note" data-t="bodyNote"></div>
   </section>
 
   <section class="card">
@@ -470,6 +530,10 @@ const STRINGS = {
     analysisHowTo: "How to enable it", analysisDocs: "https://github.com/BrOrlandi/miscale-dashboard#ai-weekly-analysis-optional",
     analysisNoData: "No weigh-in in the last 7 days to analyze yet.", analysisBusy: "An analysis is already being written.",
     analysisFailed: "The analysis failed: {detail}",
+    bodyTitle: "Body over time", bodyBefore: "Before", bodyNow: "Now", bodyPlay: "Play the evolution", bodyPause: "Pause",
+    bodySpanDays: "{n} d apart", bodySpanYears: "{n} years apart", bodyNoData: "No weigh-in with body composition yet.",
+    bodyNote: "Illustration: the shape follows your total body fat and the bar shows how your weight splits. The scale does not measure regions of the body, so this is not a scan. Dashed outline: the \"Before\" body.",
+    fatShare: "fat", muscleShare: "muscle", boneShare: "bone",
   },
   "pt-BR": {
     connecting: "conectando", live: "Conectado", reconnecting: "reconectando", btError: "Bluetooth com erro", scannerOff: "scanner desligado",
@@ -512,6 +576,10 @@ const STRINGS = {
     analysisHowTo: "Como ligar", analysisDocs: "https://github.com/BrOrlandi/miscale-dashboard/blob/main/README.pt-BR.md#análise-semanal-com-ia-opcional",
     analysisNoData: "Ainda não há pesagem nos últimos 7 dias para analisar.", analysisBusy: "Uma análise já está sendo escrita.",
     analysisFailed: "A análise falhou: {detail}",
+    bodyTitle: "Corpo ao longo do tempo", bodyBefore: "Antes", bodyNow: "Agora", bodyPlay: "Reproduzir a evolução", bodyPause: "Pausar",
+    bodySpanDays: "{n} d de diferença", bodySpanYears: "{n} anos de diferença", bodyNoData: "Ainda não há pesagem com composição corporal.",
+    bodyNote: "Ilustração: a forma acompanha o seu % de gordura total e a barra mostra como o peso se divide. A balança não mede por região do corpo, então isto não é um escaneamento. Contorno tracejado: o corpo de \"Antes\".",
+    fatShare: "gordura", muscleShare: "músculo", boneShare: "ossos",
   },
 };
 
@@ -630,6 +698,7 @@ function render(animate = false) {
     `<button class="${p.id === current ? "active" : ""}" onclick="select(${p.id})">${avatar(p)}${esc(p.name)}</button>`).join("");
   renderLast(animate);
   renderChart(animate);
+  renderBody();
   renderHistory(animate);
   loadAnalysis();
 }
@@ -914,6 +983,210 @@ function renderChart(animate = false) {
       },
     },
   });
+}
+
+// ---------- Body over time ----------
+// Two silhouettes of the same person (before and now), shaped by total body fat, plus the weight
+// split into fat, muscle and bone. The scale reads the whole body only, so this is an
+// illustration and not a scan.
+const BODY_X = 120;
+const bodyClamp = (x, a, b) => Math.min(b, Math.max(a, x));
+let bodyUi = null, bodyPick = { pid: null, a: null, b: null }, bodyTimer = 0, bodyFigures = 0;
+
+// Smooth open curve through the points (Catmull-Rom as cubic Béziers); the path is already at p[0].
+function bodyCurve(p) {
+  let d = "";
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
+    d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} `
+       + `${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} `
+       + `${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+const bodyClosed = (a, b) => `M${a[0]} ${bodyCurve(a)}L${b[0]} ${bodyCurve(b)}Z`;
+
+// k: 0 (lean) to 1 (high body fat); g: 0 male, 1 female. Returns torso, arms and legs plus the head radii.
+function bodyShape(k, g) {
+  const sh = 48 + 5 * k - 7 * g, ch = 38 + 12 * k - 5 * g, wa = 29 + 27 * k - 3 * g,
+        hp = 34 + 17 * k + 6 * g, cr = 30 + 14 * k + 4 * g, nk = 8.5 + 1.5 * k;
+  const L = [[-nk, 54], [-nk - .5, 70], [-24 - 2 * k, 81], [-sh, 96], [-ch, 130], [-wa, 178], [-hp, 222], [-cr, 250]]
+    .map(([dx, y]) => [BODY_X + dx, y]);
+  const R = L.map(([x, y]) => [2 * BODY_X - x, y]).reverse();
+
+  const arm = (s) => {
+    const xs = sh - 5, c = [[xs + 1, 91], [xs, 100], [xs + 9 + 6 * k, 174], [xs + 14 + 8 * k, 240], [xs + 15 + 8 * k, 264]];
+    const th = [7, 10.5 + 3.5 * k, 8.5 + 2.5 * k, 6, 3.5];
+    return bodyClosed(c.map(([x, y], i) => [BODY_X + s * (x + th[i]), y]),
+                      c.map(([x, y], i) => [BODY_X + s * (x - th[i]), y]).reverse());
+  };
+  const leg = (s) => {
+    const c0 = (cr + 2) / 2, hw = (cr - 2) / 2;
+    const pts = [[c0, 235, hw], [c0 - 2, 285, hw - 1.5], [c0 - 5, 338, 11 + 3 * k + g],
+                 [c0 - 8, 376, 10.5 + 3.5 * k], [c0 - 9, 426, 7]];
+    const outer = pts.map(([x, y, h]) => [BODY_X + s * (x + h), y]);
+    const inner = pts.map(([x, y, h]) => [BODY_X + s * (x - h), y]).reverse();
+    outer.push([BODY_X + s * (c0 - 9 + 7 + 8), 444]);
+    inner.unshift([BODY_X + s * (c0 - 9 - 7), 444]);
+    return bodyClosed(outer, inner);
+  };
+  return { paths: [bodyClosed(L, R), arm(-1), arm(1), leg(-1), leg(1)], rx: 17 + .9 * k, ry: 21 + .9 * k };
+}
+
+// Moves `st.cur` to `target` (all numeric fields) over `ms`, calling draw on every frame.
+function bodyMorph(st, target, draw, ms = 480) {
+  cancelAnimationFrame(st.raf);
+  if (!st.cur || reduceMotion.matches) { st.cur = { ...target }; draw(st.cur); return; }
+  const from = { ...st.cur }, start = performance.now();
+  const step = (now) => {
+    const p = bodyClamp((now - start) / ms, 0, 1), e = 1 - (1 - p) ** 3;
+    for (const key in target) st.cur[key] = from[key] + (target[key] - from[key]) * e;
+    draw(st.cur);
+    if (p < 1) st.raf = requestAnimationFrame(step);
+  };
+  st.raf = requestAnimationFrame(step);
+}
+
+// One silhouette. "now" also draws the dashed outline of the "before" body over itself.
+function bodyFigure(host, kind) {
+  const id = "bodyFig" + bodyFigures++, now = kind === "now", c = now ? "--accent" : "--muted", o = now ? [.7, 1] : [.45, .8];
+  const five = "<path/>".repeat(5), head = `<ellipse cx="${BODY_X}" cy="36"/>`;
+  host.innerHTML = `
+    <svg viewBox="0 0 240 462" aria-hidden="true">
+      <defs>
+        <clipPath id="${id}">${five}${head}</clipPath>
+        <linearGradient id="${id}-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style="stop-color:var(${c});stop-opacity:${o[0]}"/><stop offset="1" style="stop-color:var(${c});stop-opacity:${o[1]}"/>
+        </linearGradient>
+        <linearGradient id="${id}-shine" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".32" stop-color="#fff" stop-opacity=".28"/>
+          <stop offset=".62" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".10"/>
+        </linearGradient>
+        <filter id="${id}-blur" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>
+        ${now ? `<mask id="${id}-hole" maskUnits="userSpaceOnUse" x="-60" y="-40" width="360" height="560">
+          <rect x="-60" y="-40" width="360" height="560" fill="#fff"/><g class="hole" fill="#000">${five}${head}</g></mask>` : ""}
+      </defs>
+      <ellipse cx="${BODY_X}" cy="448" rx="74" ry="7" fill="var(--ink)" fill-opacity=".14" filter="url(#${id}-blur)"/>
+      <g class="rim" fill="var(${c})" stroke="var(${c})" opacity=".4" stroke-width="3" stroke-linejoin="round">${five}${head}</g>
+      <g clip-path="url(#${id})">
+        <rect width="240" height="462" fill="url(#${id}-fill)"/><rect width="240" height="462" fill="url(#${id}-shine)"/>
+      </g>
+      ${now ? `<g mask="url(#${id}-hole)"><g class="ghost" fill="none" stroke="var(--ink)" stroke-opacity=".55" stroke-width="3.2"
+        stroke-dasharray="6 5" stroke-linejoin="round">${five}${head}</g></g>` : ""}
+    </svg>
+    <div class="bd-bar"><span class="fat"></span><span class="muscle"></span><span class="bone"></span></div>`;
+  const pick = (sel) => [...host.querySelectorAll(sel)];
+  const clip = pick("clipPath > *"), rim = pick("g.rim > *"), ghost = [...pick("g.ghost > *"), ...pick("g.hole > *")];
+  const shapes = (list, s) => {
+    const geo = bodyShape(s.k, s.g), n = list.length / (list === ghost ? 2 : 1);
+    for (let at = 0; at < list.length; at += n) {
+      geo.paths.forEach((d, i) => list[at + i].setAttribute("d", d));
+      list[at + 5].setAttribute("rx", geo.rx);
+      list[at + 5].setAttribute("ry", geo.ry);
+    }
+  };
+  const body = {}, outline = {};
+  return {
+    to(target) {
+      bodyMorph(body, target, (s) => {
+        shapes(clip, s); shapes(rim, s);
+        for (const [name, share] of [["fat", s.f], ["muscle", s.m], ["bone", s.b]])
+          host.querySelector(`.bd-bar .${name}`).style.width = (share * 100).toFixed(2) + "%";
+      });
+    },
+    ghostTo(target) { if (ghost.length) bodyMorph(outline, target, (s) => shapes(ghost, s)); },
+  };
+}
+
+function bodyTarget(m, female) {
+  const x = m.metrics, w = m.weight_kg;
+  return { k: bodyClamp((x.body_fat - 10) / 30, 0, 1), g: female ? 1 : 0, f: x.fat_mass / w, m: x.muscle_mass / w, b: x.bone_mass / w };
+}
+
+const bodyDay = (s) => new Date(s).toLocaleDateString(locale(), { day: "2-digit", month: "short", year: "numeric" });
+
+function bodyShares(m) {
+  const x = m.metrics, w = m.weight_kg;
+  const share = (cls, kg, key) => `<span><b><i style="background:var(--${cls})"></i>${fmt(kg / w * 100, 0)}%</b>${t(key)}</span>`;
+  return `<div class="bd-shares">${share("warn", x.fat_mass, "fatShare")}${share("accent", x.muscle_mass, "muscleShare")}${share("muted", x.bone_mass, "boneShare")}</div>`;
+}
+
+function bodyStats(m) {
+  const x = m.metrics, box = (key, v) => `<div class="metric"><span>${t(key)}</span><b>${v}</b></div>`;
+  return box("weight", `${fmt(mass(m.weight_kg))} ${unit()}`) + box("bodyFat", `${fmt(x.body_fat)} %`)
+    + box("muscle", `${fmt(mass(x.muscle_mass))} ${unit()}`) + box("fatMass", `${fmt(mass(x.fat_mass))} ${unit()}`)
+    + box("water", `${fmt(x.water)} %`) + box("bmi", fmt(x.bmi));
+}
+
+// Difference tile; `dir` as in METRICS: going up is good (+1), bad (-1) or neutral (0).
+function bodyTile(label, d, suffix, dir) {
+  const flat = Math.abs(d) < 0.05, cls = flat || !dir ? "flat" : (d > 0) === (dir > 0) ? "good" : "bad";
+  return `<div class="bd-tile"><span>${label}</span><b class="${cls}">${flat ? "=" : d > 0 ? "▲" : "▼"} ${fmt(Math.abs(d))}${suffix}</b></div>`;
+}
+
+function bodyStop() {
+  clearInterval(bodyTimer);
+  bodyTimer = 0;
+  if (bodyUi) bodyUi.play.textContent = "▶ " + t("bodyPlay");
+}
+
+function bodyTogglePlay() {
+  if (bodyTimer) return bodyStop();
+  const [s0, s1] = bodyUi.sliders, last = bodyUi.data.length - 1;
+  s1.value = s0.value;
+  bodyUpdate();
+  bodyUi.play.textContent = "⏸ " + t("bodyPause");
+  bodyTimer = setInterval(() => {
+    if (+s1.value >= last) return bodyStop();
+    s1.value = +s1.value + 1;
+    bodyUpdate();
+  }, 200);
+}
+
+function bodyUpdate() {
+  const { data, female, sliders, fig } = bodyUi, last = data.length - 1;
+  const [a, b] = sliders.map((s) => data[+s.value]);
+  bodyPick.a = a.id;
+  bodyPick.b = +sliders[1].value === last ? null : b.id;   // null follows the newest weigh-in
+  [a, b].forEach((m, i) => {
+    $("bodyD" + i).textContent = bodyDay(m.measured_at);
+    $("bodyC" + i).innerHTML = bodyShares(m);
+    $("bodyI" + i).innerHTML = bodyStats(m);
+    fig[i].to(bodyTarget(m, female));
+  });
+  fig[1].ghostTo(bodyTarget(a, female));
+  const x = a.metrics, y = b.metrics;
+  const days = Math.round(Math.abs(new Date(b.measured_at) - new Date(a.measured_at)) / 864e5);
+  const span = days >= 365 ? t("bodySpanYears", { n: fmt(days / 365.25) }) : t("bodySpanDays", { n: days });
+  $("bodyTiles").innerHTML = `<div class="bd-span"><span class="bd-key"></span>${span}</div>`
+    + bodyTile(t("weight"), mass(b.weight_kg) - mass(a.weight_kg), " " + unit(), -1)
+    + bodyTile(t("bodyFat"), y.body_fat - x.body_fat, " pp", -1)
+    + bodyTile(t("fatMass"), mass(y.fat_mass) - mass(x.fat_mass), " " + unit(), -1)
+    + bodyTile(t("muscle"), mass(y.muscle_mass) - mass(x.muscle_mass), " " + unit(), 1);
+}
+
+function renderBody() {
+  const p = profileOf(current);
+  const data = p ? mine().filter((m) => m.metrics?.body_fat != null).reverse() : [];   // oldest first
+  $("bodyGrid").hidden = !data.length;
+  $("bodyEmpty").hidden = !!data.length;
+  bodyStop();
+  if (!data.length) return;
+  if (!bodyUi) {
+    bodyUi = { fig: [bodyFigure($("bodyF0"), "before"), bodyFigure($("bodyF1"), "now")],
+               sliders: [$("bodyS0"), $("bodyS1")], play: $("bodyPlay"), data, female: false };
+    bodyUi.sliders.forEach((s) => s.addEventListener("input", bodyUpdate));
+    bodyUi.play.addEventListener("click", bodyTogglePlay);
+    bodyStop();
+  }
+  if (bodyPick.pid !== current) bodyPick = { pid: current, a: null, b: null };
+  const last = data.length - 1, index = (id, fallback) => { const i = data.findIndex((m) => m.id === id); return i < 0 ? fallback : i; };
+  Object.assign(bodyUi, { data, female: !p.male });
+  bodyUi.sliders.forEach((s) => { s.max = last; });
+  bodyUi.sliders[0].value = index(bodyPick.a, 0);
+  bodyUi.sliders[1].value = index(bodyPick.b, last);
+  bodyUi.play.hidden = !last;
+  bodyUpdate();
 }
 
 let seenIds = null;

@@ -51,6 +51,10 @@ live demo and the soundtrack are all generated from [video/](video/README.md).
   whether that change is good or bad.
 - **Chart and history:** weight with a 7-day moving average and body fat, for 30 days, 90
   days, a year or all time.
+- **Body over time.** Pick two weigh-ins and see two silhouettes side by side, shaped by
+  your body fat, with the change in weight, fat and muscle between them. A play button walks
+  through your whole history. It is an illustration: the scale does not measure regions of
+  the body.
 - **Notifications (optional)** for every weigh-in, through a generic JSON webhook or your
   own Telegram bot.
 - **AI weekly analysis (optional).** Once a week an AI model of your choice (OpenAI,

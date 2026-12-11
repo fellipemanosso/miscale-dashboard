@@ -52,6 +52,10 @@ as gravações da demonstração e a trilha sonora são geradas a partir de [vid
   verde quando a mudança é boa e em vermelho quando é ruim.
 - **Gráfico e histórico:** peso com média móvel de 7 dias e gordura, em 30 dias, 90 dias, 1
   ano ou tudo.
+- **Corpo ao longo do tempo.** Escolha duas pesagens e veja duas silhuetas lado a lado,
+  moldadas pela sua gordura corporal, com a variação de peso, gordura e músculo entre elas.
+  Um botão de reproduzir percorre todo o histórico. É uma ilustração: a balança não mede por
+  região do corpo.
 - **Avisos (opcionais)** de cada pesagem, por um webhook JSON genérico ou pelo seu próprio bot
   do Telegram.
 - **Análise semanal com IA (opcional).** Uma vez por semana, um modelo de IA à sua escolha
